@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: quiz-site
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      # Пароль для входа автора на страницу /admin. Render спросит его при создании.
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Строка подключения к базе Postgres (например, из Neon). Render спросит её при создании.
+      - key: DATABASE_URL
+        sync: false

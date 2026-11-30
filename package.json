@@ -1,0 +1,16 @@
+{
+  "name": "quiz-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Сайт-тест: автор создаёт вопросы, участники отвечают по ссылке без входа",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}
