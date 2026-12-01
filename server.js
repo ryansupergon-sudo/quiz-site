@@ -224,18 +224,40 @@ function buildCsv(cfg, rs) {
 /* ---------- статические файлы ---------- */
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.json': 'application/json; charset=utf-8'
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.json': 'application/json; charset=utf-8',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.mp4': 'video/mp4', '.webm': 'video/webm'
 };
 
-async function serveFile(res, file, cache) {
+// Отдаёт файл целиком или кусками (Range). Куски нужны Safari на iPhone, иначе видео не играет.
+async function serveFile(req, res, file, cache) {
   let data;
   try { data = await fs.promises.readFile(file); }
   catch (e) { throw httpError(404, 'Не найдено'); }
-  res.writeHead(200, {
+  const headers = {
     'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
-    'Content-Length': data.length,
+    'Accept-Ranges': 'bytes',
     'Cache-Control': cache
-  });
+  };
+  const range = req.headers.range;
+  const mt = range ? /^bytes=(\d*)-(\d*)$/.exec(String(range).trim()) : null;
+  if (mt && (mt[1] !== '' || mt[2] !== '')) {
+    let start, end;
+    if (mt[1] === '') { start = Math.max(0, data.length - Number(mt[2])); end = data.length - 1; }
+    else { start = Number(mt[1]); end = mt[2] === '' ? data.length - 1 : Math.min(Number(mt[2]), data.length - 1); }
+    if (start > end || start >= data.length) {
+      res.writeHead(416, { 'Content-Range': 'bytes */' + data.length });
+      res.end();
+      return;
+    }
+    headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + data.length;
+    headers['Content-Length'] = end - start + 1;
+    res.writeHead(206, headers);
+    res.end(data.subarray(start, end + 1));
+    return;
+  }
+  headers['Content-Length'] = data.length;
+  res.writeHead(200, headers);
   res.end(data);
 }
 
@@ -257,14 +279,14 @@ async function handle(req, res) {
 
   if (p === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
 
-  if (m === 'GET' && (p === '/' || p === '/index.html')) return serveFile(res, path.join(PUBLIC_DIR, 'index.html'), 'no-cache');
-  if (m === 'GET' && (p === '/admin' || p === '/admin/')) return serveFile(res, path.join(PUBLIC_DIR, 'admin.html'), 'no-cache');
+  if (m === 'GET' && (p === '/' || p === '/index.html')) return serveFile(req, res, path.join(PUBLIC_DIR, 'index.html'), 'no-cache');
+  if (m === 'GET' && (p === '/admin' || p === '/admin/')) return serveFile(req, res, path.join(PUBLIC_DIR, 'admin.html'), 'no-cache');
   if (m === 'GET' && p.indexOf('/static/') === 0) {
     let rel;
     try { rel = decodeURIComponent(p.slice('/static/'.length)); } catch (e) { throw httpError(400, 'Некорректный адрес'); }
     const full = path.join(STATIC_DIR, rel);
     if (full.indexOf(STATIC_DIR + path.sep) !== 0) throw httpError(404, 'Не найдено');
-    return serveFile(res, full, 'public, max-age=60');
+    return serveFile(req, res, full, 'public, max-age=60');
   }
 
   /* участник */

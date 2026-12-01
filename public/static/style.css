@@ -186,3 +186,8 @@ textarea.field { resize: vertical; min-height: 84px; }
 .photo .btn.primary { border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
 .photo .btn.primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .photo .btn.primary:disabled { box-shadow: none; }
+
+/* ---------- Награда за результат: текст, видео, конфетти ---------- */
+.reward { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 18px 0 6px; padding: 16px; background: var(--accent-soft); border: 2px solid var(--ink); border-radius: 14px; }
+.reward-text { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.3rem, 5vw, 1.8rem); line-height: 1.2; text-align: center; text-wrap: balance; }
+.reward-video { display: block; width: auto; max-width: 100%; max-height: min(60vh, 460px); border-radius: 12px; border: 2px solid var(--ink); background: #000; cursor: pointer; }

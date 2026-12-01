@@ -36,9 +36,9 @@
     var n = cfg.questions.length;
     sheet.append(
       h('p', { class: 'q-meta' }, n + ' ' + Q.plural(n, 'вопрос', 'вопроса', 'вопросов')),
-      h('h1', { class: 'title' }, cfg.title || 'Тест'),
-      cfg.description ? h('p', { class: 'lead' }, cfg.description) : null
+      h('h1', { class: 'title' }, cfg.title || 'Тест')
     );
+    if (cfg.description) sheet.append(h('p', { class: 'lead' }, cfg.description));
     if (S.done) return renderDone(sheet, cfg);
     if (!cfg.open) { sheet.append(Q.note('', 'Автор закрыл приём ответов.')); return sheet; }
 
@@ -130,6 +130,7 @@
       var res = await Q.api('POST', '/api/submit', { name: nm, answers: answers });
       S.done = { sig: signature(cfg), name: nm, answers: answers, result: res.result || null };
       saveDone(S.done);
+      S.fresh = true; // только что отправили: можно проиграть видео и конфетти
     } catch (err) {
       S.submitError = err.message || 'Не удалось отправить ответы.';
     }
@@ -138,12 +139,96 @@
     window.scrollTo(0, 0);
   }
 
+  /* ---------- награды: видео, текст и конфетти ---------- */
+  var REWARD_TEXT = 'Умничка, зверинец!';
+
+  // 1: все ответы верные, 2: от 60% до 99%, 0: награды нет
+  function rewardTier(sc) {
+    if (!sc || !(sc.max > 0)) return 0;
+    if (sc.got === sc.max) return 1;
+    return sc.got / sc.max >= 0.6 ? 2 : 0;
+  }
+
+  function rewardBlock(tier, autoplay) {
+    var video = h('video', { class: 'reward-video', src: '/static/reward' + tier + '.mp4', playsinline: '', preload: autoplay ? 'auto' : 'metadata', 'aria-label': 'Видео-поздравление' });
+    video.playsInline = true;
+    var btn = h('button', { class: 'btn small', type: 'button' }, 'Смотреть со звуком');
+    function label() {
+      if (!video.paused && !video.muted) { btn.hidden = true; return; }
+      btn.hidden = false;
+      btn.textContent = !video.paused ? 'Включить звук' : (video.ended ? 'Смотреть ещё раз' : 'Смотреть со звуком');
+    }
+    function play() {
+      video.muted = false;
+      try { video.currentTime = 0; } catch (e) { /* ещё не загрузилось */ }
+      var p = video.play();
+      // Браузер может запретить звук без нажатия: тогда играем без звука и даём кнопку.
+      if (p && p.catch) p.catch(function () {
+        video.muted = true;
+        var p2 = video.play();
+        if (p2 && p2.catch) p2.catch(function () { label(); });
+      });
+    }
+    ['play', 'pause', 'ended', 'volumechange'].forEach(function (ev) { video.addEventListener(ev, label); });
+    btn.addEventListener('click', function () {
+      if (!video.paused && video.muted) { video.muted = false; label(); } else play();
+    });
+    video.addEventListener('click', function () { btn.click(); });
+    label();
+    if (autoplay) setTimeout(play, 60);
+    return h('div', { class: 'reward' }, h('p', { class: 'reward-text' }, REWARD_TEXT), video, btn);
+  }
+
+  // Конфетти без библиотек: один раз падает сверху и исчезает.
+  function confetti() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cv = h('canvas', { 'aria-hidden': 'true', style: 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50' });
+    document.body.append(cv);
+    var w = cv.width = Math.round(window.innerWidth * dpr), ht = cv.height = Math.round(window.innerHeight * dpr);
+    var ctx = cv.getContext('2d');
+    if (!ctx) { cv.remove(); return; }
+    var colors = ['#FFC83D', '#EF476F', '#06D6A0', '#118AB2', '#8338EC', '#FF9F1C'];
+    var parts = [];
+    for (var i = 0; i < 170; i++) {
+      parts.push({
+        x: Math.random() * w, y: -Math.random() * ht * 0.6 - 20,
+        vx: (Math.random() - 0.5) * 4 * dpr, vy: (2 + Math.random() * 4) * dpr,
+        s: (6 + Math.random() * 8) * dpr, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.3,
+        c: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+    var DURATION = 4000, start = null;
+    function frame(t) {
+      if (start === null) start = t;
+      var el = t - start;
+      ctx.clearRect(0, 0, w, ht);
+      var fade = el > DURATION - 900 ? Math.max(0, (DURATION - el) / 900) : 1;
+      parts.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.04 * dpr; p.r += p.vr;
+        ctx.save();
+        ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.globalAlpha = fade; ctx.fillStyle = p.c;
+        ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.6);
+        ctx.restore();
+      });
+      if (el < DURATION) requestAnimationFrame(frame); else cv.remove();
+    }
+    requestAnimationFrame(frame);
+  }
+
   function renderDone(sheet, cfg) {
     var d = S.done;
+    var fresh = !!S.fresh; S.fresh = false;
     sheet.append(h('p', { class: 'q-meta', style: 'margin-top:18px' }, 'Ответы отправлены'), h('h2', { class: 'done-title' }, 'Спасибо, ' + d.name + '!'));
     if (cfg.showResult && d.result) {
       var sc = d.result.score;
       if (sc && sc.max > 0) sheet.append(h('p', { class: 'score' }, h('span', { class: 'score-n' }, sc.got + ' из ' + sc.max), h('span', { class: 'muted' }, 'верных ответов')));
+      var tier = rewardTier(sc);
+      if (tier) {
+        sheet.append(rewardBlock(tier, fresh));
+        if (tier === 1 && fresh) setTimeout(confetti, 120);
+      }
       var byId = {};
       (d.result.review || []).forEach(function (r) { byId[r.id] = r.correct; });
       cfg.questions.forEach(function (q, qi) { sheet.append(Q.reviewQuestion(q, qi, d.answers[q.id], byId[q.id] || null)); });
