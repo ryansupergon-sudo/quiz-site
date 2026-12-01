@@ -35,7 +35,7 @@
         h('button', { class: 'link', type: 'button', onclick: logout }, 'Выйти')
       );
     }
-    return h('header', { class: 'top' }, h('span', { class: 'brand' }, 'Панель автора'), right);
+    return h('header', { class: 'top' }, h('span', { class: 'brand' }, 'Akylbekov1ch · панель автора'), right);
   }
   function tab(id, label, elId) {
     return h('a', { href: '#' + id, id: elId, class: 'tab' + (S.view === id ? ' on' : ''), 'aria-current': S.view === id ? 'page' : null }, label);

@@ -13,7 +13,7 @@
 
   function render() {
     var app = $id('app');
-    app.replaceChildren(h('header', { class: 'top' }, h('span', { class: 'brand' }, 'Онлайн-тест')), main());
+    app.replaceChildren(h('header', { class: 'top' }, h('span', { class: 'brand' }, 'Akylbekov1ch')), main());
   }
 
   function main() {

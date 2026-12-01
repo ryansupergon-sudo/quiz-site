@@ -167,3 +167,22 @@ textarea.field { resize: vertical; min-height: 84px; }
 .login { max-width: 420px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- Страница участника: фото на фоне, яркий школьный вид ---------- */
+.photo { background: transparent; }
+.photo::before, .photo::after {
+  content: ""; position: fixed; top: 0; bottom: 0; width: 50%; z-index: -1;
+  background-size: cover; background-position: center; background-repeat: no-repeat;
+}
+.photo::before { left: 0; background-image: linear-gradient(rgba(19, 32, 46, .3), rgba(19, 32, 46, .3)), url(/static/bg1.jpg); }
+.photo::after { right: 0; background-image: linear-gradient(rgba(19, 32, 46, .3), rgba(19, 32, 46, .3)), url(/static/bg2.jpg); }
+.photo .brand {
+  font-family: var(--font-display); font-weight: 600; font-size: .9rem; letter-spacing: .02em; text-transform: none;
+  color: var(--on-accent); background: var(--accent); border: 2px solid var(--ink);
+  padding: 7px 14px; border-radius: 999px; box-shadow: 3px 3px 0 var(--ink);
+}
+.photo .sheet { border: 2px solid var(--ink); border-top: 10px solid var(--accent); border-radius: 16px; box-shadow: 6px 6px 0 var(--ink); }
+.photo .opt { border-width: 2px; }
+.photo .btn.primary { border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.photo .btn.primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.photo .btn.primary:disabled { box-shadow: none; }
